@@ -14,6 +14,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:simple_live_app/app/event_bus.dart';
+import 'package:simple_live_app/app/shell/window_header_controller.dart';
+import 'package:simple_live_app/app/shell/window_header_custom.dart';
 import 'package:simple_live_app/services/window_service.dart';
 import 'package:volume_controller/volume_controller.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
@@ -386,15 +388,15 @@ mixin PlayerSystemMixin on PlayerMixin, PlayerStateMixin, PlayerDanmakuMixin {
       // 记忆进入全屏前的状态
       if (!smallWindowState.value) {
         // fix: pip->full->normal
-        windowMaxState.value = await windowManager.isMaximized();
+        windowMaxState.value = WindowService.mainWindow.isMaximized;
       }
       // 读取窗口大小
       smallWindowState.value = false; // no pip
       WindowService.instance.isPIP = smallWindowState.value;
-      await windowManager.setFullScreen(true); // in full
-      await windowManager.setTitleBarStyle(TitleBarStyle.hidden); // no title
-      await WindowService.instance.danmakuFontClamped();
-      await windowManager.setAlwaysOnTop(false);
+      WindowService.mainWindow.isFullScreen = true; // in full
+      WindowHeaderController.instance.hideHeader();
+      WindowService.instance.danmakuFontClamped();
+      WindowService.mainWindow.isAlwaysOnTop = true;
     }
     //danmakuController?.clear();
   }
@@ -408,16 +410,17 @@ mixin PlayerSystemMixin on PlayerMixin, PlayerStateMixin, PlayerDanmakuMixin {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: SystemUiOverlay.values);
       setPortraitOrientation();
     } else {
-      windowManager.setFullScreen(false);
-      windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      WindowService.mainWindow.isFullScreen = false;
+      WindowService.mainWindow.isAlwaysOnTop = false;
+      WindowHeaderController.instance.showHeader();
       // 退回normal窗口尺寸
       if (_lastWindowSize != null) {
-        await windowManager.setSize(_lastWindowSize!);
+        WindowService.mainWindow.setSize(_lastWindowSize!.toNative(), false);
       }
       if (_lastWindowPosition != null) {
-        await windowManager.setPosition(_lastWindowPosition!);
+        WindowService.mainWindow.position = _lastWindowPosition!.toNative();
       }
-      await WindowService.instance.danmakuFontClamped();
+      WindowService.instance.danmakuFontClamped();
       Log.d('last_window_size:${_lastWindowSize?.width}__${_lastWindowSize?.height}');
       Log.d('last_window_position:${_lastWindowPosition?.dx}__${_lastWindowPosition?.dy}');
     }
@@ -434,11 +437,12 @@ mixin PlayerSystemMixin on PlayerMixin, PlayerStateMixin, PlayerDanmakuMixin {
       WindowService.instance.isPIP = smallWindowState.value;
       // 进入小窗会自动恢复默认弹幕大小
       // 读取窗口大小
-      _lastWindowSize = await windowManager.getSize();
-      _lastWindowPosition = await windowManager.getPosition();
+      _lastWindowSize = WindowService.mainWindow.size.toSize();
+      _lastWindowPosition = WindowService.mainWindow.position.toOffset();
       Log.d('last_window_size:${_lastWindowSize?.width}__${_lastWindowSize?.height}');
       Log.d('last_window_position:${_lastWindowPosition?.dx}__${_lastWindowPosition?.dy}');
-      windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+      WindowHeaderController.instance.hideHeader();
+      // windowManager.setTitleBarStyle(TitleBarStyle.hidden);
       // 获取视频窗口大小
       var width = player.state.width ?? 16;
       var height = player.state.height ?? 9;
@@ -448,14 +452,14 @@ mixin PlayerSystemMixin on PlayerMixin, PlayerStateMixin, PlayerDanmakuMixin {
       var pHeight = AppSettingsController.instance.windowPipHeight.value;
       // 横屏还是竖屏
       if (height < width) {
-        windowManager.setSize(Size(pWidth, pHeight));
-        windowManager.setPosition(Offset(px, py));
+        WindowService.mainWindow.setSize(Size(pWidth, pHeight).toNative(), false);
+        WindowService.mainWindow.position = Offset(px, py).toNative();
       } else {
-        windowManager.setSize(Size(pHeight, pWidth));
-        windowManager.setPosition(Offset(px, py));
+        WindowService.mainWindow.setSize(Size(pHeight, pWidth).toNative(), false);
+        WindowService.mainWindow.position = Offset(px, py).toNative();
       }
 
-      windowManager.setAlwaysOnTop(true);
+      WindowService.mainWindow.isAlwaysOnTop = true;
     }
   }
 
@@ -465,10 +469,10 @@ mixin PlayerSystemMixin on PlayerMixin, PlayerStateMixin, PlayerDanmakuMixin {
       fullScreenState.value = false;
       smallWindowState.value = false;
       WindowService.instance.isPIP = smallWindowState.value;
-      windowManager.setTitleBarStyle(TitleBarStyle.normal);
-      windowManager.setSize(_lastWindowSize!);
-      windowManager.setPosition(_lastWindowPosition!);
-      windowManager.setAlwaysOnTop(false);
+      WindowHeaderController.instance.showHeader();
+      WindowService.mainWindow.setSize(_lastWindowSize!.toNative(), false);
+      WindowService.mainWindow.position = _lastWindowPosition!.toNative();
+      WindowService.mainWindow.isAlwaysOnTop = false;
       //windowManager.setAlignment(Alignment.center);
     }
   }
